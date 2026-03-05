@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  # ─────────────────────────────────────────────────────────
+  # Job 1: Frontend CI (React + Vite + TypeScript)
+  # ─────────────────────────────────────────────────────────
+  frontend-ci:
+    name: Frontend CI (React + Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: ESLint 정적 분석
+        run: npm run lint
+
+      - name: TypeScript 타입 체크
+        run: npm run typecheck
+
+      - name: Run unit tests (Vitest)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  # ─────────────────────────────────────────────────────────
+  # Job 2: Backend CI (Express + TypeScript)
+  # ─────────────────────────────────────────────────────────
+  backend-ci:
+    name: Backend CI (Express + TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript 타입 체크
+        run: npm run typecheck
+
+      - name: ESLint 정적 분석
+        run: npm run lint
+
+      # ── 단위 테스트: 외부 의존성 없이 순수 로직만 격리 검증 ──────────
+      # 비유: 자동차 부품(엔진, 변속기)을 조립 전에 개별 성능 검사
+      - name: Unit Tests (utils, controllers — mock 격리)
+        run: npm run test:unit
+
+      # ── 통합 테스트: HTTP 레이어 + Express 앱 전체 동작 검증 ─────────
+      # 비유: 완성된 자동차를 트랙에서 실제 주행 테스트
+      - name: Integration Tests (API, middleware — supertest)
+        run: npm run test:integration
+
+      # ── 전체 커버리지: 80% 임계값 미달 시 빌드 실패 ──────────────────
+      - name: Coverage check (threshold 80% — all tests)
+        run: npm run test:coverage
+
+      - name: Build
+        run: npm run build
